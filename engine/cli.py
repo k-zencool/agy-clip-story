@@ -6,7 +6,8 @@
   mouth NAME POSE X Y WIDTH [--patch] place the moving mouth (percent of the picture)
   channel                            check channel.json
   new ID                             start an episode
-  add ID KEY URL_OR_FILE             add a video (makes its scene sheet) or a picture
+  add ID KEY URL_FILE_OR_NUMBER      add a video (makes its scene sheet) or a picture
+  find ID "words" ["words" ...]      look for free videos (English words work best)
   scenes ID KEY FROM TO              scene sheet of one part only
   make ID                            voices + edit + one check sheet
   look ID T1 [T2 ...]                frames at these seconds, large
@@ -19,6 +20,7 @@ def setup():
     if node_major() < 22: print("installing Node inside the skill"); run([sys.executable, "-m", "pip", "install", "-q", "nodejs-wheel"]); tools()
     if node_major() < 22: stop("Node 22 or newer is needed: https://nodejs.org")
     if not os.path.exists(f"{CACHE}/gsap.min.js"): open(f"{CACHE}/gsap.min.js", "wb").write(urllib.request.urlopen(GSAP, timeout=60).read())
+    if not os.path.exists(f"{CACHE}/face.onnx"): open(f"{CACHE}/face.onnx", "wb").write(urllib.request.urlopen(YUNET, timeout=60).read())
     print("getting the renderer and its browser (first time takes a few minutes)"); hf("browser", "ensure", cwd=ROOT)
     import host
     t = tempfile.mkdtemp(); host.page(t, 200, 200, "<b data-fit='190'>ทดสอบ</b>", 1); host.shot(t, 0, f"{t}/x.png"); shutil.rmtree(t); print("setup OK. Studio folder:", STUDIO)
@@ -34,19 +36,25 @@ def check():
     for k in ("backdrop", "music"):
         if c.get(k) and not os.path.exists(os.path.join(STUDIO, c[k])): stop(f"{k} not found: {c[k]}")
     print("channel OK:", c.get("name"), "|", ", ".join(c["cast"]))
-def frames(d, T, out, cols, w):
+def frames(d, T, out, cols, w, eyes=None):
     from PIL import Image
     o = tempfile.mkdtemp(); hf("snapshot", ".", "--at", ",".join(f"{t:.2f}" for t in T), "--no-end", "-o", o, cwd=f"{d}/build"); g = sorted(x for x in glob.glob(f"{o}/**/*.png", recursive=True) if "sheet" not in os.path.basename(x))
     if len(g) != len(T): stop(f"{len(g)} of {len(T)} check frames came back")
-    sheet([(Image.open(p), f"{t:.1f}") for p, t in zip(g, T)], out, cols, w); shutil.rmtree(o)
+    from PIL import ImageDraw
+    F = []
+    for q, (p, t) in enumerate(zip(g, T)):
+        im = Image.open(p).convert("RGB")
+        if eyes: x, y = eyes[q]; dr = ImageDraw.Draw(im); dr.ellipse((x - 46, y - 46, x + 46, y + 46), outline="#00ff66", width=14)
+        F.append((im, f"{t:.1f}"))
+    sheet(F, out, cols, w); shutil.rmtree(o)
 def make(i):
     import build
-    d, *_ = build.build(i); S = [x for x in load(f"{d}/cache/timing.json")["shots"]]; T = sorted(a + min(.7, (b - a) * .6) for a, b, n in S); k = -(-len(T) // 40); T = T[::k] if k > 1 else T
-    frames(d, T, f"{d}/check.jpg", 10, 170); print(f"Look at {d}/check.jpg" + (f" (every {k}th shot)" if k > 1 else ""))
+    d, *_ = build.build(i); S = [x for x in load(f"{d}/cache/timing.json")["shots"]]; Q = sorted((a + min(.7, (b - a) * .6), e) for a, b, e in S); k = -(-len(Q) // 40); Q = Q[::k]; T = [q[0] for q in Q]
+    frames(d, T, f"{d}/check.jpg", 10, 170, [q[1] for q in Q]); print(f"Look at {d}/check.jpg (green ring = where the viewer looks)" + (f" (every {k}th shot)" if k > 1 else ""))
 def render(i):
     import build, re
     d, ep, ch = build.build(i); os.makedirs(f"{d}/out", exist_ok=True); out = f"{d}/out/{i}.mp4"; r = hf("lint", ".", cwd=f"{d}/build"); hf("render", ".", "-q", "standard", "-f", 24, "-o", out, "--quiet", cwd=f"{d}/build"); build.cover(d, ep, ch)
-    open(f"{d}/out/caption.txt", "w", encoding="utf-8").write(ep.get("caption", "")); w, h, s = probe(out)
+    open(f"{d}/out/caption.txt", "w", encoding="utf-8").write(ep.get("caption", "") + build.credits(d, ep)); w, h, s = probe(out)
     e = run(["ffmpeg", "-hide_banner", "-nostats", "-i", out, "-vf", "blackdetect=d=0.4:pix_th=0.08,freezedetect=n=-60dB:d=1.2", "-af", "ebur128=peak=true", "-f", "null", "-"]).stderr
     bad = [f"black {a}s" for a in re.findall(r"black_start:([\d.]+)", e)] + [f"frozen {a}s" for a in re.findall(r"freeze_start: ([\d.]+)", e)]
     print(f"{out}  {w}x{h}  {s:.1f}s  {re.findall(r'I: +(-?[\d.]+) LUFS', e)[-1]} LUFS  peak {re.findall(r'Peak: +(-?[\d.]+)', e)[-1]} dBFS  " + ("CHECK: " + ", ".join(bad) if bad else "no black or frozen parts")); print("also:", ", ".join(sorted(os.listdir(f"{d}/out"))))
@@ -69,6 +77,7 @@ def main(a):
         if os.path.exists(d): stop(f"{d} exists; not touching it")
         os.makedirs(d); shutil.copy(os.path.join(ROOT, "references", "episode.json"), d); print("made", f"{d}/episode.json")
     elif c in ("add", "film"): import film; d, _ = episode(a[0]); film.add(d, a[2], a[1])
+    elif c == "find": import find; d, _ = episode(a[0]); find.find(d, a[1:7])
     elif c == "scenes": import film; d, _ = episode(a[0]); film.sheets(d, a[1], float(a[2]), float(a[3]))
     elif c == "make": make(a[0])
     elif c == "look": d, _ = episode(a[0]); T = [float(x) for x in a[1:9]]; frames(d, T, f"{d}/look.jpg", len(T), min(360, 1600 // len(T))); print(f"Look at {d}/look.jpg")

@@ -94,7 +94,7 @@ def mix(d, L, cues, dur, music=None, music_db=-22):
     N = int(dur * SR); vo = np.zeros(N); fx = np.zeros(N); bank = {}
     def put(b, x, t): i = max(0, int(t * SR)); x = x[:max(0, N - i)]; b[i:i + len(x)] += x
     for l in L: put(vo, l["x"], l["t0"])
-    for t, n in cues: put(fx, bank.setdefault(n, sound(n)), t)
+    for t, n, *g in cues: put(fx, bank.setdefault(n, sound(n)) * (g[0] if g else 1), t)
     y = np.stack([vo + fx] * 2, 1)
     if music:
         m = pcm(music, 2); m = np.tile(m, (-(-N // len(m)), 1))[:N]; w = SR // 4

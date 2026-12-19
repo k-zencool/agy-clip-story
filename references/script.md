@@ -22,6 +22,13 @@ Health, money and law: general information only, from official sources, and say 
 Sound like the channel's `tone`, out loud, to a friend. Short common words, real reactions, jokes that come from this topic. With two characters, the second one asks what the viewer is thinking, doubts, or teases; never only "really?".
 Facts only from `sources` or the user. Numbers need where and when. Unsure -> leave it out. Your own words: no copied text, no quotes beyond a few words.
 
-Pictures: show what the words say at that moment. New picture every 2-4 s, `full` for story, `box` for explaining, `host` for jokes and opinions (never more than 2 in a row). Use a video shot once; a picture may return with another `cx`. `*yellow*` one key word in a line, not all of it.
+## Directing
+- **Show the word.** Each picture shows what is being said at that moment. Plan it with the line, not after.
+- **Rhythm**: a new picture every 1-2.5 s, faster in the first 5 seconds, one slower breath before a big moment. Cut on the word that matters (`@word`), not at the line start every time.
+- **Eye trace**: decide for every shot the one thing to look at. Next shot: its point of interest in about the same spot, or a `whip`/`push` that carries the eye there. One thing to look at at a time: no stamp while a small detail matters.
+- **Change size**: wide -> close -> detail. Never two shots of the same size and subject in a row.
+- **Flow**: join shots that share a movement direction, shape, colour or action (hand reaches -> door opens).
+- **Mix layouts**: at least 4 kinds in a clip; `host` in the same room at most a third of the shots, never 2 lines in a row; a `text` once or twice; `zoom @word` on 2-4 key words; `stamp` at most 5.
+- Use a video moment once. `*yellow*` one key word in a line.
 
 Before `make`, read it once as a bored viewer: cut any line that could be removed without losing the story.

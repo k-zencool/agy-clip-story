@@ -4,3 +4,4 @@ edge-tts
 yt-dlp
 pythainlp
 static-ffmpeg
+opencv-python-headless

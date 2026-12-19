@@ -1,7 +1,9 @@
 import glob, json, os, re, shutil, subprocess, sys
+os.environ.setdefault("OPENCV_LOG_LEVEL", "ERROR")
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STUDIO = os.path.abspath(os.path.expanduser(os.environ.get("CLIP_STUDIO", "~/clip-studio")))
 CACHE = os.path.join(ROOT, ".cache"); HF = "hyperframes@0.10.49"; GSAP = "https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"
+YUNET = "https://github.com/opencv/opencv_zoo/raw/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx"
 class Stop(Exception): pass
 def stop(m): raise Stop(m)
 def load(p): return json.load(open(p, encoding="utf-8"))
