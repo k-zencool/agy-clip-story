@@ -6,7 +6,7 @@ import film, host, voice
 TR = {"cut", "whip", "push", "zoom", "spin", "wipe", "flash", "dip", "glitch"}
 CAM = {"in", "out", "left", "right", "up", "tilt", "hold", "wide", "close", "low", "side"}
 KINDS = {"full": 2, "box": 2, "card": 2, "host": (0, 2), "split": 4, "text": None}
-TAIL = .34   # how long the old picture keeps moving under the new one
+TAIL = .42   # how long the old picture keeps moving under the new one
 def esc(s): return s.replace("&", "&amp;").replace("<", "&lt;")
 def when(l, word, name):
     if not word: return l["t0"]
@@ -17,9 +17,9 @@ def parse(s, name):
     """'full A 12.5 cx=40 cam=left fx=whip @word' | box, card, split A 1 B 2, host [A 3], text BIG | WORDS"""
     s, _, word = s.partition("@"); s = s.strip(); kind, _, rest = s.partition(" "); bad = lambda: stop(f"{name}: cannot read shot '{s}'")
     if kind not in KINDS: bad()
-    o = dict(re.findall(r"(?<!\S)(cx|fx|pose|cam|eye)=(\S+)", rest)); rest = re.sub(r"(?<!\S)(cx|fx|pose|cam|eye)=\S+", "", rest).strip(); q = rest.split()
+    o = dict(re.findall(r"(?<!\S)(cx|fx|pose|cam|eye)=(\S+)", rest)); rest = re.sub(r"(?<!\S)(cx|fx|pose|cam|eye)=\S+", "", rest).strip(); q = rest.split(); solo = "solo" in q; q = [x for x in q if x != "solo"]
     if o.get("fx", "cut") not in TR or o.get("cam", "in") not in CAM: bad()
-    r = dict(kind=kind, fx=o.get("fx"), cam=o.get("cam"), pose=o.get("pose"), word=word.strip(), src=[])
+    r = dict(kind=kind, fx=o.get("fx"), cam=o.get("cam"), pose=o.get("pose"), word=word.strip(), src=[], solo=solo)
     if kind == "text":
         if not rest: bad()
         return dict(r, text=[x.strip() for x in rest.split("|")][:3], cx=50)
@@ -44,7 +44,7 @@ def captions(say, lang):
         if c == "*": on = not on
         elif c == "|": brk.add(len(text))
         else: text += c; hot.append(on)
-    mx = {"th": 11, "ja": 9, "zh": 8}.get(lang, 15); G = [[]]; i = 0
+    mx = {"th": 15, "ja": 11, "zh": 10}.get(lang, 20); G = [[]]; i = 0
     for w in words(text, lang):
         t = "".join(text[a:b] for a, b in G[-1])
         if G[-1] and (any(G[-1][0][0] < b <= i for b in brk) or width(t + w) > mx or (t[-1] == " " and width(t) >= 5)): G.append([])
@@ -52,12 +52,12 @@ def captions(say, lang):
     if len(G) > 1 and width("".join(text[a:b] for a, b in G[-1])) < 4 and G[-1][0][0] not in brk: G[-2] += G.pop()
     return [[(a, f'<i{" class=h" if hot[a] or hot[b - 1] else ""}>{esc(text[a:b])}</i>') for a, b in g] for g in G if "".join(text[a:b] for a, b in g).strip()]
 def angles(s, beats, hosted):
-    """Cut points inside one shot, so no picture stands still: new camera every 1.3-2.6 s, on the start of a phrase."""
+    """Cut points inside one shot, so no picture stands still: new camera every 2-4 s, on the start of a phrase."""
     P = [s["t"]]; forced = sorted(t for t in s["punch"] if s["t"] + .3 < t < s["end"] - .3)
     if s["kind"] in ("text", "split"): return P
     for t in sorted(set(beats) | set(forced)):
         if t in forced and t - P[-1] > .3: P.append(t)
-        elif s["cam"] is None and s["kind"] != "card" and t - P[-1] >= 1.3 and s["end"] - t >= .9 and all(abs(t - f) > .7 for f in forced) and s["end"] - P[-1] > 2.6: P.append(t)
+        elif s["cam"] is None and s["kind"] != "card" and t - P[-1] >= 2.2 and s["end"] - t >= 1.5 and all(abs(t - f) > .7 for f in forced) and s["end"] - P[-1] > 4: P.append(t)
     return P
 def build(i):
     d, ep = episode(i); ch = channel(); cast = ch["cast"]; lang = ch.get("lang", "th"); B = f"{d}/build"; os.makedirs(f"{B}/clip", exist_ok=True); names = list(cast)
@@ -116,7 +116,7 @@ def build(i):
         if kind == "host":
             if s["src"]: stage.append(f'<div class="bgf" id="f{k}">{V(f"v{k}", src(0, 1080, 1920), s["t"], off)}</div>'); js.append(on)
         elif kind == "text":
-            T = s["text"]; body.append(f'<div class="f txt t{k % 3}" id="f{k}"><div class="rays"></div><div class="tw">' + "".join(f'<div class="tl"><span data-fit="980">{esc(x)}</span></div>' for x in T) + "</div></div>"); js.append(on + f'ft("#f{k} .rays",{{rotation:0,scale:1}},{{rotation:30,scale:1.2,duration:{D:.3f},ease:"none"}},{s["t"]:.3f});ft("#f{k} .tw",{{scale:.94}},{{scale:1.1,duration:{D:.3f},ease:"none"}},{s["t"]:.3f});')
+            T = s["text"]; body.append(f'<div class="f txt t{k % 3}" id="f{k}"><div class="rays"></div><div class="tw">' + "".join(f'<div class="tl"><span data-fit="820">{esc(x)}</span></div>' for x in T) + "</div></div>"); js.append(on + f'ft("#f{k} .rays",{{rotation:0,scale:1}},{{rotation:30,scale:1.2,duration:{D:.3f},ease:"none"}},{s["t"]:.3f});ft("#f{k} .tw",{{scale:.94}},{{scale:1.1,duration:{D:.3f},ease:"none"}},{s["t"]:.3f});')
             for j in range(len(T)): js.append(f'ft("#f{k} .tl:nth-child({j + 1}) span",{{y:190,rotation:{6 if j % 2 else -6},opacity:0}},{{y:0,rotation:0,opacity:1,duration:.32,ease:"back.out(1.8)"}},{s["t"] + .05 + j * min(.35, (s["end"] - s["t"]) / 4):.3f});'); sfx.append((s["t"] + .05 + j * min(.35, (s["end"] - s["t"]) / 4), "hit", .6))
         elif kind == "split":
             body.append(f'<div class="f full" id="f{k}">' + "".join(f'<div class="half h{j}"><div class="cam">{V(f"v{k}{j}", src(j, 1080, 960), s["t"], off)}</div></div>' for j in (0, 1)) + '<div class="seam"></div></div>'); js.append(on)
@@ -164,7 +164,7 @@ def build(i):
         pose = s["pose"] or (w == l["who"] and ep["lines"][n].get("pose")) or next(iter(pics[w]))
         if pose not in pics[w]: stop(f"line {n + 1}: {w} has no pose '{pose}' (has {', '.join(pics[w])})")
         T = figs.setdefault((w, pose, "big"), [])
-        if s["kind"] in ("full", "card") and s["end"] - s["t"] > 1.1: figs.setdefault((w, pose, "small"), []).append((a, b, w != last or s["t"] == a))
+        if s["kind"] in ("full", "card") and not s["solo"] and s["end"] - s["t"] > 1.1: figs.setdefault((w, pose, "small"), []).append((a, b, w != last or s["t"] == a))
         x = S.index(s); cover = s["kind"] in ("full", "card", "split", "text"); T.append((a, b, False, cover)); last = w
     ids = 0
     for (w, pose, size), T in figs.items():
@@ -183,11 +183,11 @@ def build(i):
         for g, t, u in zip(G, st, st[1:]):
             s = [s for s in S if s["t"] <= t + .1][-1]; kind = s["kind"]
             if kind == "text": continue
-            cls = "full" if kind in ("full", "card", "split") else kind if hosted else "mid"; body.append(f'<div class="cap {cls}" id="c{n}"><span data-fit="960" style="color:{cast[l["who"]].get("color", "#fff")}">{"".join(h for _, h in g)}</span></div>'); js.append(f'on("#c{n}",{t:.3f},{max(u, t + .05):.3f});'); n += 1
+            cls = "full" if kind in ("full", "card", "split") else kind if hosted else "mid"; body.append(f'<div class="cap {cls}" id="c{n}"><span data-fit="860" style="color:{cast[l["who"]].get("color", "#fff")}">{"".join(h for _, h in g)}</span></div>'); js.append(f'on("#c{n}",{t:.3f},{max(u, t + .05):.3f});'); n += 1
             for j, (x, h) in enumerate(g): js.append(f'ft("#c{n - 1} i:nth-child({j + 1})",{{opacity:0,y:26,scale:.8}},{{opacity:1,y:0,scale:1,duration:.13,ease:"back.out(2.2)"}},{max(t, min(l["ct"][x] - .04, u - .1)):.3f});')
     for k, j, l, kind, A, t in OV:
         end = min(max(l["t1"], t + 1.1), dur); id = f"o{k}-{j}"
-        if kind == "stamp": h, an, so = f'<div class="stamp" data-fit="940">{A[0]}</div>', 'scale:2.8,rotation:-14},{scale:1,rotation:-5,duration:.17,ease:"power4.in"', "hit"; js.append(f'shake({t + .17:.3f},.7);')
+        if kind == "stamp": h, an, so = f'<div class="stamp" data-fit="760">{A[0]}</div>', 'scale:2.8,rotation:-14},{scale:1,rotation:-5,duration:.17,ease:"power4.in"', "hit"; js.append(f'shake({t + .17:.3f},.7);')
         elif kind == "tag": h, an, so = f'<div class="tag" data-fit="900"><b>{A[0]}</b>{"<br><em>" + A[1] + "</em>" if len(A) > 1 else ""}</div>', 'x:-900},{x:0,duration:.36,ease:"back.out(1.2)"', "whoosh"
         elif kind == "score" and len(A) > 1: h, an, so = '<div class="score">' + "".join(f'<div><b>{x.split(" ", 1)[0]}</b>{x.split(" ", 1)[-1]}</div>' for x in A) + "</div>", 'scale:.3,y:-120},{scale:1,y:0,duration:.34,ease:"back.out(2)"', "pop"
         elif kind == "shake": js.append(f'shake({t:.3f},1);'); sfx.append((t, "hit")); continue
@@ -211,7 +211,9 @@ def build(i):
     sees.sort(); far = [(a[0], b[0], ((a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2) ** .5) for a, b in zip(sees, sees[1:])]; hard = {round(s["t"], 3) for s in S if s["tr"] == "cut"}
     for _, t, q in far:
         if q > 480 and round(t, 3) in hard: warn.append(f"{t:.1f}s: the eye has to jump {q / 19.2:.0f}% of the screen on a hard cut; use eye=, cx= or a moving transition")
-    if longest > 4: warn.append(f"one picture stays {longest:.1f}s; add a shot or 'zoom @word'")
+    quick = sum(1 for a, b in zip(scenes, scenes[1:] + [dur]) if b - a < 1.2)
+    if quick > len(scenes) * .2: warn.append(f"{quick} pictures stay under 1.2s; people cannot follow. Use fewer shots per line")
+    if longest > 5.5: warn.append(f"one picture stays {longest:.1f}s; add a shot or 'zoom @word'")
     save(f"{d}/cache/timing.json", dict(dur=dur, shots=[[a, b, next((x, y) for q, x, y in reversed(sees) if q <= a + .02)] for a, b in zip(scenes, scenes[1:] + [dur])], lines=[[l["t0"], l["t1"]] for l in L])); print(f"{i}: {dur:.1f}s, {len(L)} lines, {len(S)} shots, {len(scenes)} camera angles (new picture every {dur / len(scenes):.1f}s, eye moves {sum(q for *_, q in far) / max(1, len(far)) / 19.2:.0f}% of the screen per cut)"); [print("WARN", x) for x in dict.fromkeys(warn)]
     return d, ep, ch
 def credits(d, ep):
@@ -237,12 +239,12 @@ CSS = """#world,#room,#stage,.f,.cam,.blur{position:absolute;inset:0} #world{ove
 .full:not(.cap):after{content:"";position:absolute;inset:55%% 0 0;background:linear-gradient(transparent,rgba(8,4,16,.6))} .box.f{inset:auto;left:0;top:70px;width:1080px;height:700px;box-shadow:0 0 0 6px #14051f,0 24px 40px rgba(0,0,0,.6)} .box.mid{top:520px}
 .blur{filter:blur(26px) brightness(.5);transform:scale(1.2)} .cd{position:absolute;overflow:hidden;border:14px solid #fff;border-radius:26px;box-shadow:0 40px 80px rgba(0,0,0,.6);transform-origin:50%% 50%%} #world .f{perspective:1500px}
 .half{position:absolute;left:0;width:1080px;height:960px;overflow:hidden} .h0{top:0} .h1{top:960px} .seam{position:absolute;left:0;top:953px;width:1080px;height:14px;background:%(ac)s}
-.txt{background:%(ac)s} .txt.t1{background:#14051f} .txt.t2{background:#d3122f} .rays{position:absolute;inset:-60%%;background:repeating-conic-gradient(rgba(255,255,255,.13) 0 9deg,transparent 9deg 18deg)} .tw{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center} .tl{line-height:1.32} .tl span{display:inline-block;white-space:nowrap;font-size:230px;color:#fff;-webkit-text-stroke:30px #14051f;paint-order:stroke fill} .tl:nth-child(2) span{color:%(ac)s} .t0 .tl:nth-child(2) span{color:#ff5a6b}
+.txt{background:%(ac)s} .txt.t1{background:#14051f} .txt.t2{background:#d3122f} .rays{position:absolute;inset:-60%%;background:repeating-conic-gradient(rgba(255,255,255,.13) 0 9deg,transparent 9deg 18deg)} .tw{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center} .tl{line-height:1.32} .tl span{display:inline-block;white-space:nowrap;font-size:140px;color:#fff;-webkit-text-stroke:22px #14051f;paint-order:stroke fill} .tl:nth-child(2) span{color:%(ac)s} .t0 .tl:nth-child(2) span{color:#ff5a6b}
 .fig>div{position:relative;height:100%%;transform-origin:50%% 100%%;filter:drop-shadow(0 8px 14px rgba(0,0,0,.45))} .fig.big{height:1330px;width:1080px;top:800px;left:0} .fig.big>div{height:1130px;width:fit-content;margin:0 auto} .fig.small{height:600px;bottom:-20px} .small.right{right:10px} .small.left{left:10px}
-.cap{left:0;width:1080px;top:%(low)spx;text-align:center;font-size:96px;line-height:1.4;z-index:9} .cap.full{top:1150px} .cap.mid{top:1270px} .cap span{display:inline-block;white-space:pre;-webkit-text-stroke:20px #14051f;paint-order:stroke fill;filter:drop-shadow(0 6px 0 rgba(0,0,0,.5))} .cap i{display:inline-block;font-style:normal} .cap .h{color:%(ac)s}
-.ov{left:0;width:1080px;z-index:8;top:150px;display:flex;justify-content:center} .stamp{font-size:130px;line-height:1.45;white-space:nowrap;color:#ff3b4d;border:12px solid;border-radius:22px;padding:0 36px;background:rgba(18,6,28,.88)}
-.tags{justify-content:flex-start;top:%(tag)spx} .tag{font-size:76px;line-height:1.35;white-space:nowrap;background:#14051f;border-left:14px solid %(ac)s;padding:8px 34px 12px} .tag b{color:%(ac)s} .tag em{font-style:normal;font-size:.62em}
-.score{display:flex;gap:30px} .score div{background:#14051f;border:6px solid %(ac)s;border-radius:26px;padding:12px 40px;text-align:center;font-size:50px} .score b{display:block;font-size:120px;line-height:1.25;color:%(ac)s}
+.cap{left:0;width:1080px;top:%(low)spx;text-align:center;font-size:68px;line-height:1.4;z-index:9} .cap.full{top:1150px} .cap.mid{top:1270px} .cap span{display:inline-block;white-space:pre;-webkit-text-stroke:15px #14051f;paint-order:stroke fill;filter:drop-shadow(0 6px 0 rgba(0,0,0,.5))} .cap i{display:inline-block;font-style:normal} .cap .h{color:%(ac)s}
+.ov{left:0;width:1080px;z-index:8;top:150px;display:flex;justify-content:center} .stamp{font-size:84px;line-height:1.45;white-space:nowrap;color:#ff3b4d;border:9px solid;border-radius:18px;padding:0 36px;background:rgba(18,6,28,.88)}
+.tags{justify-content:flex-start;top:%(tag)spx} .tag{font-size:56px;line-height:1.35;white-space:nowrap;background:#14051f;border-left:14px solid %(ac)s;padding:8px 34px 12px} .tag b{color:%(ac)s} .tag em{font-style:normal;font-size:.62em}
+.score{display:flex;gap:30px} .score div{background:#14051f;border:6px solid %(ac)s;border-radius:26px;padding:12px 40px;text-align:center;font-size:40px} .score b{display:block;font-size:88px;line-height:1.25;color:%(ac)s}
 #white{position:absolute;inset:0;background:#fff;opacity:0;z-index:7} #bar{position:absolute;top:0;left:0;width:90px;height:1920px;background:%(ac)s;opacity:0;z-index:7}
 """
 def cover(d, ep, ch):
@@ -256,6 +258,6 @@ def cover(d, ep, ch):
         p = c.get("poses", {}).get(n) or next(iter(k["poses"])); f = f"{host.place(n)}/{p}"; shutil.copy(f + ".png", f"{C}/{n}.png"); mo = load(f + ".json") if os.path.exists(f + ".json") else None
         b.append(f'<div style="position:absolute;bottom:-230px;{"left" if q else "right"}:20px;height:820px">{host.figure(n + ".png", mo, only="A", color=k.get("line", "#2b1620"))}</div>')
     ac = ch.get("accent", "#ffd23f"); hl = lambda s: re.sub(r"\*(.+?)\*", rf'<b style="color:{ac}">\1</b>', esc(s))
-    b.append('<div style="position:absolute;top:960px;width:1080px;text-align:center;line-height:1.3">' + "".join(f'<div><span data-fit="1000" style="display:inline-block;white-space:nowrap;font-size:170px;-webkit-text-stroke:26px #14051f;paint-order:stroke fill">{hl(t)}</span></div>' for t in c["text"][:2]) + "</div>")
+    b.append('<div style="position:absolute;top:960px;width:1080px;text-align:center;line-height:1.3">' + "".join(f'<div><span data-fit="900" style="display:inline-block;white-space:nowrap;font-size:128px;-webkit-text-stroke:22px #14051f;paint-order:stroke fill">{hl(t)}</span></div>' for t in c["text"][:2]) + "</div>")
     if c.get("title") or ep.get("title"): b.append(f'<div style="position:absolute;top:110px;left:0"><span data-fit="900" style="display:inline-block;white-space:nowrap;background:#d3122f;padding:4px 40px 10px 60px;font-size:72px">{esc(c.get("title") or ep.get("title", ""))}</span></div>')
     host.page(C, 1080, 1920, "\n".join(b), 1, css=".m{opacity:1!important}"); host.shot(C, 0, f"{d}/out/cover.png")

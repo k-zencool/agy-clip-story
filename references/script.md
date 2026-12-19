@@ -24,11 +24,19 @@ Facts only from `sources` or the user. Numbers need where and when. Unsure -> le
 
 ## Directing
 - **Show the word.** Each picture shows what is being said at that moment. Plan it with the line, not after.
-- **Rhythm**: a new picture every 1-2.5 s, faster in the first 5 seconds, one slower breath before a big moment. Cut on the word that matters (`@word`), not at the line start every time.
+- **Rhythm**: people must have time to see and read. A new picture every 2-4 s, text on screen at least 2 s, usually one shot per line and never more than 3. Go quicker only for a short list or a joke, slower for anything to learn. Cut on the word that matters (`@word`), not at the line start every time.
 - **Eye trace**: decide for every shot the one thing to look at. Next shot: its point of interest in about the same spot, or a `whip`/`push` that carries the eye there. One thing to look at at a time: no stamp while a small detail matters.
 - **Change size**: wide -> close -> detail. Never two shots of the same size and subject in a row.
 - **Flow**: join shots that share a movement direction, shape, colour or action (hand reaches -> door opens).
 - **Mix layouts**: at least 4 kinds in a clip; `host` in the same room at most a third of the shots, never 2 lines in a row; a `text` once or twice; `zoom @word` on 2-4 key words; `stamp` at most 5.
 - Use a video moment once. `*yellow*` one key word in a line.
 
-Before `make`, read it once as a bored viewer: cut any line that could be removed without losing the story.
+## Final test of the words (before any pictures)
+1. **One person, one problem.** Somebody wants something and it goes wrong; not a list of features or facts. Bad: "It has zoom, captions and sound effects." Good: "I edited until three in the morning. I got eight seconds."
+2. **"But" or "so" between lines.** If only "and then" fits, the line is dead: cut or change it.
+3. **Concrete.** Numbers, times, objects, places instead of "great, easy, many, very".
+4. **Said, not written.** Read each line as if to a friend across a table. Rewrite anything nobody would say. One idea per line; questions and short reactions mixed with longer lines.
+5. **A joke comes from the situation**, 2-3 in a clip, never explained.
+6. **Call back**: the last line picks up something from the first.
+7. Write 3 different first lines, keep the one that makes you ask "and then?".
+Cut any line that could be removed without losing the story.

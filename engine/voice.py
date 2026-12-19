@@ -60,7 +60,7 @@ def speak(d, ep, ch):
         if read != text: ct = np.interp(np.linspace(0, 1, len(text)), np.linspace(0, 1, len(ct)), ct)
         a = np.flatnonzero(np.abs(x) > np.abs(x).max() * .03); i0 = max(0, a[0] - SR // 50); x = x[i0:a[-1] + SR // 12]
         x = x * (.12 / (np.sqrt((x[np.abs(x) > .02 * np.abs(x).max()] ** 2).mean()) + 1e-9)); f = 240; x[:f] *= np.linspace(0, 1, f); x[-f:] *= np.linspace(1, 0, f)
-        if prev: t += float(l.get("gap", .16 if prev == who else .22))
+        if prev: t += float(l.get("gap", .3 if prev == who else .34))
         dur = len(x) / SR; ct = np.clip(ct - i0 / SR, 0, dur)
         out.append(dict(who=who, text=text, t0=t, t1=t + dur, ct=[float(q) for q in ct + t], x=x)); t += dur; prev = who
     return out, t + .7

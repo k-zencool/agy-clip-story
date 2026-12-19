@@ -6,7 +6,7 @@ Use your question tool if you have one. Offer the suggestions, accept anything. 
 2. **One or two?** Two lets them talk to each other.
 3. **Art style** (skip if they have a picture and like its style): clean cartoon with thick outlines / anime / 3D clay / comic-book ink / watercolour / pixel art / describe your own.
 4. **Channel**: name, what it is about (films, mysteries, knowledge, news, reviews, several...), language of the clips, and how they talk (polite, like friends, rude and funny, scary...).
-5. **Voice**: free computer voice (`R voices LANG` lists them), their own recordings, or their ElevenLabs account.
+5. **Voice**: their ElevenLabs account (best by far, advise it), their own recordings, or a free computer voice (flat, good for trying things out; `R voices LANG` lists them).
 6. **Video library** (optional, strongly advised): a free Pexels key (pexels.com/api, sign-up is free) lets me find good footage by myself. They put `PEXELS_API_KEY=...` in `~/clip-studio/.env` themselves, never in chat. Without it only Wikimedia Commons is searched, which is much poorer.
 Use defaults for the rest and say so: accent colour yellow, background drawn in the same style, no music.
 
