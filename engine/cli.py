@@ -8,6 +8,7 @@
   new ID                             start an episode
   add ID KEY URL_FILE_OR_NUMBER      add a video (makes its scene sheet) or a picture
   find ID "words" ["words" ...]      look for free videos (English words work best)
+  sounds WORDS                       search the 800 sound effects
   scenes ID KEY FROM TO              scene sheet of one part only
   make ID                            voices + edit + one check sheet
   look ID T1 [T2 ...]                frames at these seconds, large
@@ -62,6 +63,12 @@ def main(a):
     c, a = (a[0], a[1:]) if a else ("help", [])
     if c == "setup": return setup()
     tools()
+    if c == "sounds":
+        import voice
+        if not voice.library(): stop("the sound library is not installed: run  clip.py setup")
+        from earshot.make import sounds
+        for r in sounds(" ".join(a) or None)["sounds"]: print(f"{r['id']:26} {r['says'][0]}")
+        return
     if c == "voices":
         import asyncio, edge_tts
         for v in asyncio.run(edge_tts.list_voices()):

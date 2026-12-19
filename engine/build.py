@@ -202,7 +202,7 @@ def build(i):
     css = CSS % dict(bg=bgcss, ac=ac, low=low, my=f"{mouthy:.0f}", tag=560 if hosted else 300) + "\n".join(f'#root[data-m{q}="{c}"] .who{q} .m{c}{{opacity:1}}' for q in range(len(names)) for c in "XMSOEA")
     host.page(B, 1080, 1920, "\n".join(['<div id="world"><div id="room"><div id="stage"><div id="back"></div>'] + stage + ["</div></div>"] + body + ['</div><div id="bar"></div><div id="white"></div>', f'<audio id="snd" src="sound.wav" data-start="0" data-duration="{dur:.3f}" data-track-index="50" data-volume="1"></audio>']), round(dur, 3), JS + "\n".join(js), css)
     p = f"{B}/index.html"; s = open(p, encoding="utf-8").read().replace('<div id="root"', '<div id="root" ' + " ".join(f'data-m{q}="X"' for q in range(len(names))), 1); open(p, "w", encoding="utf-8").write(s)
-    mu = ch.get("music") if ep.get("music") is None else ep["music"]; voice.mix(d, L, sfx, dur, os.path.join(STUDIO, mu) if mu else None, ch.get("music_db", -22))
+    mu = ch.get("music") if ep.get("music") is None else ep["music"]; voice.mix(d, L, sfx, dur, os.path.join(STUDIO, mu) if mu else None, ch.get("music_db", -22), ep.get("ambience", ch.get("ambience")))
     live = {os.path.basename(x) for x in re.findall(r'src="(clip/[^"]+)"', s)}
     for f in os.listdir(f"{B}/clip"):
         if f.removesuffix(".dark") not in live: os.remove(f"{B}/clip/{f}")

@@ -76,11 +76,28 @@ def mouths(L, dur):
             if s != last: cues.append([round(t, 3), s]); last = s
         cues.append([round(l["t1"], 3), "X"])
     return R
-# ---- sound effects, all computed here, and the master ----
+# ---- sound effects (earshot library, or computed here without it) and the master ----
 rng = np.random.default_rng(7)
 def _t(d): return np.arange(int(d * SR)) / SR
 def _band(x, lo, hi):
     F = np.fft.rfft(x); f = np.fft.rfftfreq(len(x), 1 / SR); F *= np.exp(-.5 * ((np.log(np.maximum(f, 1)) - np.log((lo * hi) ** .5)) / (np.log(hi / lo) / 2)) ** 2); y = np.fft.irfft(F, len(x)); return y / (np.abs(y).max() + 1e-9)
+# name: (recording in the library, level against the old computed sound, where its loudest moment sits after the cue)
+REAL = {"whoosh": ("whoosh/airy swish/fast swipe/hand", .2, .12), "hit": ("boom/heavy", .5, .02), "pop": ("pop/mouth", .2, .02), "ding": ("tick/glass", .16, .0), "riser": ("cymbal/reverse", .2, 1.15),
+        "shutter": ("shutter/film shutter/mirror", .16, .02), "key": ("typing_key/thock typing_key/crisp typing_key/deep", .16, .0), "click": ("click/mouse", .16, .0), "clap": ("clapperboard/clap", .3, .0), "drum": ("bass_drum/orchestral", .5, .0)}
+def library():
+    try:
+        import earshot.sounds as e; return e
+    except Exception: return None
+def real(n, k=0):
+    """(sound, seconds from its start to its loudest moment, where that moment goes); n = a name above or any library id such as door/creak. Takes rotate so repeats differ."""
+    e = library(); ids, lv, at = REAL.get(n, (n, .25, 0)); ids = ids.split(); i = ids[k % len(ids)]
+    if not e or "/" not in i: return None
+    f = os.path.join(ROOT, ".cache", "sfx", i.replace("/", "_") + f"-{k % 3}.npy")
+    if not os.path.exists(f):
+        try: y = e.render(i, seed=k % 3)[0]
+        except Exception: stop(f"no sound called {i}: look it up with  clip.py sounds WORDS")
+        os.makedirs(os.path.dirname(f), exist_ok=True); np.save(f, np.asarray(y, np.float32))
+    y = np.load(f).astype(float); y = y.mean(1) if y.ndim > 1 else y; y *= lv / (np.abs(y).max() + 1e-9); return y, np.abs(y).argmax() / SR if n in REAL else 0, at
 def sound(n):
     if n == "whoosh": t = _t(.4); return .16 * _band(rng.standard_normal(len(t)), 500, 4000) * np.sin(np.pi * t / .4) ** 2
     if n == "hit": t = _t(.45); return .5 * np.sin(2 * np.pi * (52 * t + 3.2 * (1 - np.exp(-t * 28)))) * np.exp(-t * 9) + .16 * _band(rng.standard_normal(len(t)), 800, 5000) * np.exp(-t * 45)
@@ -88,13 +105,19 @@ def sound(n):
     if n == "ding": t = _t(.9); return .13 * (np.sin(2 * np.pi * 1318 * t) + .4 * np.sin(2 * np.pi * 2637 * t)) * np.exp(-t * 6)
     if n == "riser": t = _t(1.2); return .13 * _band(rng.standard_normal(len(t)), 900, 7000) * (t / 1.2) ** 2.5
     if n == "static": t = _t(.35); return .12 * _band(rng.standard_normal(len(t)), 1500, 9000) * (np.sin(2 * np.pi * 27 * t) > -.2)
-    stop(f"unknown sound {n}: whoosh hit pop ding riser static")
-def mix(d, L, cues, dur, music=None, music_db=-22):
+    return sound("hit" if n in ("drum", "clap") else "pop") if n in REAL else stop(f"unknown sound {n}: " + " ".join([*REAL, "static"]) + ", or a library id from  clip.py sounds WORDS")
+def mix(d, L, cues, dur, music=None, music_db=-22, ambience=None):
     import wave
     N = int(dur * SR); vo = np.zeros(N); fx = np.zeros(N); bank = {}
-    def put(b, x, t): i = max(0, int(t * SR)); x = x[:max(0, N - i)]; b[i:i + len(x)] += x
+    def put(b, x, t): i = int(t * SR); x = x[max(0, -i):]; i = max(0, i); x = x[:max(0, N - i)]; b[i:i + len(x)] += x
     for l in L: put(vo, l["x"], l["t0"])
-    for t, n, *g in cues: put(fx, bank.setdefault(n, sound(n)) * (g[0] if g else 1), t)
+    for t, n, *g in sorted(cues, key=lambda c: c[0]):
+        k = bank[n] = bank.get(n, -1) + 1; r = real(n, k); g = g[0] if g else 1
+        if r: put(fx, r[0] * g, t + r[2] - r[1])
+        else: put(fx, sound(n) * g, t)
+    if ambience:
+        r = real(ambience) or stop("ambience needs the sound library: run  clip.py setup"); x = np.resize(r[0], N); t = np.arange(N) / SR; fx += x * .012 / (np.sqrt((x ** 2).mean()) + 1e-9) * np.clip(t / .6, 0, 1) * np.clip((dur - t) / 1, 0, 1)
+    near = np.convolve(np.abs(vo) > .01, np.ones(SR // 5) / (SR // 5), "same").clip(0, 1); fx *= 1 - .35 * near
     y = np.stack([vo + fx] * 2, 1)
     if music:
         m = pcm(music, 2); m = np.tile(m, (-(-N // len(m)), 1))[:N]; w = SR // 4

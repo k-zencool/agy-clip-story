@@ -42,6 +42,7 @@ User files live in `~/clip-studio`, or `$CLIP_STUDIO` when set (`channel.json`, 
   - `solo` hides the small corner character: use it when the picture already shows the character or needs the whole screen.
   - `cx=0..100` crop centre by hand, `pose=`.
 - `"calm":true` in the episode or channel: no automatic moving transitions, for serious topics.
-- `fx` overlays, each with an optional `@word`: `stamp TEXT`, `tag NAME | ROLE`, `score 24% critics | 81% viewers`, `zoom` (camera punches in on that word), `shake`, `sound ding|pop|hit|whoosh|riser|static`. One or two a line, not on every line. Use `score` on a `host` line, so it never covers a face.
+- `fx` overlays, each with an optional `@word`: `stamp TEXT`, `tag NAME | ROLE`, `score 24% critics | 81% viewers`, `zoom` (camera punches in on that word), `shake`, `sound ding|pop|hit|whoosh|riser|static|shutter|key|click|clap|drum`, or any of 800 recorded-quality effects by id (`sound door/creak`; find one with `clip.py sounds WORDS`, English). One or two a line, not on every line. Use `score` on a `host` line, so it never covers a face.
+- `"ambience":"city/distant"` in the episode: a quiet place under the whole clip (`rain/window`, `night/crickets`, `cafe/busy`, `room_tone/quiet`, ...). Every sound needs a cause on screen; 1 effect a line is plenty.
 - Own recording for a line: put it in `episodes/ID/voice/NN.wav` (line number), it replaces the computer voice.
 - A channel without pictures uses only `full` and `box`.

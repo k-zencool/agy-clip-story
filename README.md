@@ -101,6 +101,8 @@ git clone https://github.com/k-zencool/agy-clip-story "$HOME\.gemini\config\skil
 | ElevenLabs | สร้างไฟล์ `~/clip-studio/.env` ใส่บรรทัด `ELEVENLABS_API_KEY=คีย์ของคุณ` แล้วบอก `เปลี่ยนเป็นเสียง ElevenLabs รหัสเสียง ...` | เสียเครดิตตามแพ็กเกจของคุณ อย่าวางคีย์ในแชต |
 | อัดเอง | อัดทีละประโยค ตั้งชื่อ `01.wav`, `02.wav` ตามลำดับประโยค วางใน `episodes/<ตอน>/voice/` แล้วบอก `ใช้เสียงที่อัดไว้ เรนเดอร์ใหม่` | ใช้ `.mp3` หรือ `.m4a` ได้ |
 
+**เสียงเอฟเฟกต์:** มีให้ราว 800 เสียง (ประตู แป้นพิมพ์ ฝน เมือง ชัตเตอร์ กลอง ฯลฯ) ลงมาพร้อม `setup` บอกได้เลย เช่น `ใส่เสียงประตูลั่นตอนพูดว่าเปิดประตู` หรือ `ใส่เสียงฝนคลอทั้งคลิป` อยากค้นเอง: `python3 clip.py sounds door` (คำค้นภาษาอังกฤษ)
+
 **เพลง:** วางไฟล์ใน `~/clip-studio` แล้วบอก `ใช้เพลง ชื่อไฟล์ เป็นเพลงประกอบ` เสียงเพลงจะเบาลงเองตอนพูด
 
 ## 8. ไฟล์อยู่ไหน
@@ -152,4 +154,4 @@ python3 clip.py render EP-001    # คลิปจริง
 ## 12. ลิขสิทธิ์
 ในสกิลไม่มีคลิป เพลง หรือภาพของใคร คุณรับผิดชอบสิทธิ์ของสิ่งที่เอามาใช้ และกฎของแพลตฟอร์มที่โพสต์ เช่นการติดป้ายว่าใช้ AI
 
-Copyright (c) 2026 k-zencool. All rights reserved. ฟอนต์ Noto Sans Thai ใช้สัญญา SIL OFL 1.1 (`fonts/OFL.txt`) โปรแกรมที่โหลดตอนติดตั้งเป็นของเจ้าของเดิมและใช้สัญญาของเขา: HyperFrames (Apache-2.0), GSAP (GSAP Standard License), OpenCV (Apache-2.0) และโมเดลหาใบหน้า YuNet (MIT), ffmpeg, yt-dlp, edge-tts, PyThaiNLP
+Copyright (c) 2026 k-zencool. All rights reserved. ฟอนต์ Noto Sans Thai ใช้สัญญา SIL OFL 1.1 (`fonts/OFL.txt`) โปรแกรมที่โหลดตอนติดตั้งเป็นของเจ้าของเดิมและใช้สัญญาของเขา: HyperFrames (Apache-2.0), GSAP (GSAP Standard License), OpenCV (Apache-2.0) และโมเดลหาใบหน้า YuNet (MIT), ffmpeg, yt-dlp, edge-tts, PyThaiNLP, earshot (MIT, เสียงเอฟเฟกต์)

@@ -5,3 +5,6 @@ yt-dlp
 pythainlp
 static-ffmpeg
 opencv-python-headless
+scipy
+soundfile
+soxr
