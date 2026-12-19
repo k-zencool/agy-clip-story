@@ -1,0 +1,72 @@
+"""Source footage: download, black-bar and cut detection, contact sheets, and the pieces used in a clip."""
+import hashlib, io, math, os, re, subprocess, sys
+import numpy as np
+from PIL import Image
+from common import *
+def grab(p, t, w=0):
+    r = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{max(0, t):.3f}", "-i", p, "-frames:v", "1", *(["-vf", f"scale={w}:-2"] if w else []), "-f", "image2pipe", "-c:v", "png", "-"], capture_output=True).stdout
+    if not r: stop(f"no frame at {t:.2f}s in {p}")
+    return Image.open(io.BytesIO(r)).convert("RGB")
+def add(d, src, key):
+    if not re.fullmatch(r"[A-Z]\w*", key): stop("footage key: a capital letter first, e.g. A")
+    os.makedirs(f"{d}/film", exist_ok=True); out = f"{d}/film/{key}.mp4"
+    if src.lower().endswith((".jpg", ".jpeg", ".png", ".webp")) and not src.startswith("http"):   # a still picture becomes 20 s of footage
+        im = Image.open(os.path.expanduser(src)).convert("RGB"); k = min(1, 2160 / max(im.size)); im = im.resize((int(im.width * k) // 2 * 2, int(im.height * k) // 2 * 2), Image.LANCZOS); im.save(f"{d}/film/{key}.png")
+        run(["ffmpeg", "-v", "error", "-y", "-loop", "1", "-framerate", "24", "-t", "20", "-i", f"{d}/film/{key}.png", "-c:v", "libx264", "-crf", "14", "-preset", "fast", "-pix_fmt", "yuv420p", out])
+        save(f"{d}/film/{key}.json", dict(area=[0, 0, *im.size], cuts=[0, 20], dur=20, url=src, still=True)); return print(f"{key}: picture {im.width}x{im.height}, use it as 'full {key} 0' or 'box {key} 0'")
+    if re.match(r"https?://", src): run([sys.executable, "-m", "yt_dlp", "-q", "--no-playlist", "--force-overwrites", "-f", "bv*[height<=1080][vcodec^=avc1]/bv*[height<=1080]/b", "--remux-video", "mp4", "-o", out, src])
+    elif "h264" in run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=codec_name", "-of", "csv=p=0", os.path.expanduser(src)]).stdout: run(["ffmpeg", "-v", "error", "-y", "-i", os.path.expanduser(src), "-an", "-c:v", "copy", out])
+    else: run(["ffmpeg", "-v", "error", "-y", "-i", os.path.expanduser(src), "-an", "-c:v", "libx264", "-crf", "16", "-preset", "fast", "-pix_fmt", "yuv420p", out])
+    for q in os.listdir(f"{d}/film"):
+        if q.endswith((".part", ".ytdl")): os.remove(f"{d}/film/{q}")
+    w, h, dur = probe(out)
+    F = np.stack([np.asarray(grab(out, dur * (i + .5) / 30, 480).convert("L")) for i in range(30)])   # black bars: lines dark in most frames that are lit in the middle
+    def lit(ax): q = np.percentile(F, 92, ax) > 24; return np.flatnonzero(q.mean(0) > .3 * q.mean(0).max())
+    r, c = lit(2) * h // F.shape[1], lit(1) * w // F.shape[2]; px = h // F.shape[1] + 1
+    area = [int(c[0]), int(r[0]) + (px if r[0] else 0), int(min(w, c[-1] + px) - c[0]), int(r[-1] - r[0] - (px if r[0] else -px))] if len(r) and len(c) and r[-1] - r[0] > h * .3 and c[-1] - c[0] > w * .3 else [0, 0, w, h]
+    e = run(["ffmpeg", "-hide_banner", "-i", out, "-vf", "scale=320:-2,select='gt(scene,0.22)',showinfo", "-an", "-f", "null", "-"]).stderr
+    cuts = [0.0] + [float(x) for x in re.findall(r"pts_time:([\d.]+)", e)] + [dur]
+    save(f"{d}/film/{key}.json", dict(area=area, cuts=[round(x, 3) for x in cuts], dur=dur, url=src)); return sheets(d, key)
+def sheets(d, key, a=0, b=1e9):
+    """One frame from every scene of at least 0.6 s, labelled 'start (length)'."""
+    p, I = f"{d}/film/{key}.mp4", load(f"{d}/film/{key}.json"); x, y, w, h = I["area"]; F = []
+    for s, e in zip(I["cuts"], I["cuts"][1:]):
+        if e - s < .6 or s < a or s > b: continue
+        im = grab(p, (s + e) / 2).crop((x, y, x + w, y + h))
+        def ok(i): return np.percentile(np.asarray(i.convert("L")), 95) > 40
+        if e - s > 1.6:   # a soft transition hides inside this scene when its two ends look different: show both ends
+            q = [grab(p, v).crop((x, y, x + w, y + h)) for v in (s + .4, e - .4)]; z = [np.asarray(i.convert("L").resize((24, 12)), np.float32) for i in q]
+            if np.abs(z[0] - z[1]).mean() > 26:
+                F += [(i, l) for i, l in zip(q, (f"{s:.1f} ({e - s:.1f}) a", f"{e - .4:.1f} end")) if ok(i)]; continue
+        if ok(im): F.append((im, f"{s:.1f} ({e - s:.1f})"))
+    if not F: stop("no usable scenes in that range")
+    out = []
+    for i in range(0, len(F), 70): out.append(f"{d}/film/{key}-sheet{i // 70 + 1}.jpg"); sheet(F[i:i + 70], out[-1], 7, 228)
+    print(f"{key}: {I['dur']:.0f}s, {len(F)} scenes. Look at: " + " ".join(out))
+def clip(d, key, t, dur, W, H, cx, name, ban, warn):
+    """Cut [t, t+dur] of the output clip: slowed (not below 0.6x) to stay inside its scene, bars off, dark pictures lifted."""
+    j = f"{d}/film/{key}.json"
+    if not os.path.exists(j): stop(f"{name}: no footage '{key}'. Add it with: clip.py add")
+    I = load(j); x, y, w, h = I["area"]; t = float(t)
+    if t >= I["dur"]: stop(f"{name}: {key} is only {I['dur']:.1f}s long")
+    start = max(c for c in I["cuts"] if c <= t + .08); t = max(t, start + .04) if start else t
+    end = min([c for c in I["cuts"] if c > t + .08] or [I["dur"]]) - .05; sp = min(1, max(.6, (end - t) / dur)); use = dur * sp
+    if t + use > end + .1: warn.append(f"{name}: scene {key} {t:.1f} has {end - t:.1f}s, needs {use:.1f}s; a cut shows at +{(end - t) / sp:.1f}s")
+    for k, a, b in ban:
+        if k == key and t < b and t + use > a: stop(f"{name}: {key} {t:.1f}-{t + use:.1f} touches the banned part {a}-{b}")
+    if t + use > I["dur"] - .05: use = I["dur"] - .05 - t; sp = use / dur; 
+    if sp < .35: stop(f"{name}: too little footage left at {key} {t:.1f}")
+    if W / H < w / h: ch, cw = h, h * W / H
+    else: cw, ch = w, w * H / W
+    X = x + min(w - cw, max(0, w * cx / 100 - cw / 2)); Y = y + (h - ch) * .35
+    out = f"clip/{hashlib.md5(f'{key}{t}{use}{sp}{W}{H}{cx}{I}v1'.encode()).hexdigest()[:12]}.mp4"; p = f"{d}/build/{out}"
+    dark = p + ".dark"
+    if not os.path.exists(p):
+        crop = f"crop={int(cw) // 2 * 2}:{int(ch) // 2 * 2}:{int(X)}:{int(Y)}"
+        r = subprocess.run(["ffmpeg", "-v", "error", "-ss", str(t), "-t", str(use), "-i", f"{d}/film/{key}.mp4", "-vf", crop + ",fps=3,scale=64:64,format=gray", "-f", "rawvideo", "-"], capture_output=True).stdout
+        m = np.frombuffer(r, np.uint8).mean() if r and not I.get("still") else 90
+        if m < 20: open(dark, "w").close()
+        g = 1 if m >= 74 else min(1.7, math.log(max(m, 4) / 255) / math.log(74 / 255))
+        run(["ffmpeg", "-v", "error", "-y", "-ss", str(t), "-t", str(use + .1), "-i", f"{d}/film/{key}.mp4", "-vf", f"{crop},scale={W}:{H}:flags=lanczos,eq=gamma={g:.3f}:saturation={1 + (g - 1) * .2:.3f},setpts=(PTS-STARTPTS)/{sp:.5f},fps=24", "-an", "-c:v", "libx264", "-crf", "18", "-preset", "fast", "-pix_fmt", "yuv420p", "-g", "24", p])
+    if os.path.exists(dark): warn.append(f"{name}: {key} {t:.1f} is almost black even after brightening; pick another scene")
+    return out

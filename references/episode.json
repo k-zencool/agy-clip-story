@@ -1,0 +1,10 @@
+{
+ "title": "Topic or film (year)",
+ "sources": [],
+ "ban": [],
+ "caption": "",
+ "cover": {"film": "A", "at": 0, "cx": 50, "text": ["line one", "*line two*"]},
+ "lines": [
+  {"who": "", "say": "", "see": ["full A 0"], "fx": []}
+ ]
+}

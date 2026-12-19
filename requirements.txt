@@ -1,0 +1,6 @@
+numpy
+pillow
+edge-tts
+yt-dlp
+pythainlp
+static-ffmpeg
