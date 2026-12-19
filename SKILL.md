@@ -1,6 +1,6 @@
 ---
 name: agy-clip-story
-description: Make a finished vertical (1080x1920) narrated short for TikTok, Reels or Shorts on any topic, in fast "retention editing" style, told by the user's own talking cartoon character or by voice only (moving mouth, word-timed captions, sound effects, cover). Kinds - movie recap, true story or mystery, knowledge, how-to, news, product review, top list. Use when the user asks for ทำคลิป, คลิปเล่าเรื่อง, เล่าหนัง, สรุปหนัง, คลิปความรู้, รีวิวสินค้า, สรุปข่าว, faceless video, a new episode for their channel, or to set up or change its characters, voices or art style.
+description: Make a finished vertical (1080x1920) narrated short for TikTok, Reels or Shorts on any topic, as a painted cinematic film told by the user's own cartoon character with hand-drawn talking mouths and painted props, or by voice only, or as fast cuts of footage (word-timed lettering, sound effects, music, cover). Kinds - movie recap, true story or mystery, knowledge, how-to, news, product review, top list. Use when the user asks for ทำคลิป, คลิปเล่าเรื่อง, เล่าหนัง, สรุปหนัง, คลิปความรู้, รีวิวสินค้า, สรุปข่าว, faceless video, a new episode for their channel, or to set up or change its characters, voices or art style.
 ---
 # Narrated shorts
 
@@ -19,30 +19,40 @@ User files live in `~/clip-studio`, or `$CLIP_STUDIO` when set (`channel.json`, 
 
 ## A clip
 1. **Topic.** The user names it, or offer 3 and let them pick. Check facts on the web (2 sources) and put the links in `sources`. Clips about the user's own product or story: facts come from the user, ask for what is missing.
-2. `R new ID` (e.g. `EP-001`), then add pictures, each with its own key: `R add ID A <URL or file>`. Films: official trailers. Other kinds: the user's own videos and photos first, then free-licence or official material, then pictures drawn by `image-generator` (one brief per picture, same art style, 9:16, no text; 8-12 per clip is plenty, and say in the caption that they are AI-drawn when the topic is real). Never draw real people or show a drawn picture as if it were a real photo. To look for free video: `R find ID "coffee pour" "tired office"` (2-5 short English searches: the action or thing on screen, not the idea), open `found.jpg`, then `R add ID KEY NUMBER`. Moving footage beats stills: aim for at least half the shots. Videos: open the sheet(s): label = start second (length). `a` / `end` pairs = the scene changes inside, so use the time nearest the picture you want.
+2. `R new ID` (e.g. `EP-001`), then add pictures, each with its own key: `R add ID A <URL or file>`. Films: official trailers. Other kinds: the user's own videos and photos first, then free-licence or official material, then pictures drawn by `image-generator` (one brief per picture, same art style, 9:16, no text; 2-4 per clip is plenty, and say in the caption that they are AI-drawn when the topic is real). Never draw real people or show a drawn picture as if it were a real photo. To look for free video: `R find ID "coffee pour" "tired office"` (2-5 short English searches: the action or thing on screen, not the idea), open `found.jpg`, then `R add ID KEY NUMBER`. Footage is optional in the painted look: props carry most lines, 2-5 pieces of footage or drawn scenes make it richer. Videos: open the sheet(s): label = start second (length). `a` / `end` pairs = the scene changes inside, so use the time nearest the picture you want.
 3. Read `references/script.md` once per session. Write the spoken lines first as plain text, run its final test on them and rewrite what fails; only then add pictures and write `episodes/ID/episode.json` (format below). Parts that must not be shown (film endings, private details) go in `ban`.
-4. `R make ID`, open `check.jpg`. The green ring is where the viewer looks (eye trace): it must sit on the thing the words are about, and stay near the same place from one frame to the next. Wrong -> set `eye=`. Also fix: wrong picture for the words, subject cut off (`cx`), title cards or burned-in text, same shot twice, text over a face.
+4. `R make ID`, open `check.jpg`. Each picture must show what is being said at that moment. Fix: wrong picture for the words, a prop that comes too early or late (`@word`), text too long for its prop, lettering over a face, subject cut off (`cx`), burned-in text in footage.
 5. `R render ID`. Report the path of `out/ID.mp4`, `cover.png`, `caption.txt`, the length, and anything it printed after `CHECK`. You cannot hear it: say so, and ask the user to listen once. Never post it anywhere.
+
+## Look
+`"look"` in `channel.json` (or one episode): `cine` = this page. `fast` = quick cuts of footage with a small character, for film recaps and news: read `references/fast.md` instead of the format below.
 
 ## episode.json
 ```json
-{"title":"Title (2026)","sources":["https://..."],"ban":[["A",92.3,94.9]],
+{"title":"Title","sources":["https://..."],"ban":[["A",92.3,94.9]],"mood":"night",
  "caption":"post text + hashtags",
- "cover":{"film":"A","at":80.2,"cx":50,"text":["line one","*line two*"]},
+ "cover":{"text":["line one","*big line*"]},
  "lines":[
-  {"who":"NAME","say":"first words, *yellow words*|forced caption break","see":["full A 79.5","full A 64 fx=whip @yellow"],"fx":["stamp BIG WORDS @yellow"]},
-  {"who":"NAME","say":"...","see":"box A 53.6 cx=40","pose":"shock","fx":["tag Name | role"]}]}
+  {"who":"NAME","say":"short words *BIG WORD*","see":"close"},
+  {"who":"NAME","say":"...","show":["laptop | typed text @word","robot @word"]},
+  {"who":"NAME","say":"...","see":"full A 12.5"},
+  {"who":"NAME","say":"...","show":["paper | row one | row two @word","then phone A 30 @word","ok @word"]}]}
 ```
-- `who` a cast name. `say` is spoken and captioned; `read` = other spelling for the voice only (foreign names); `gap` = seconds of silence before the line.
-- `see` a shot or a list; new shots start evenly over the line, or on a word with a final `@word`. KEY SECOND = footage and start second (pictures: 0).
-  - `full A 12.5` fills the screen, small character in the corner. `box A 12.5` footage on top, big character below. `card A 0` a floating tilted photo, best for pictures. `split A 3 B 8` two at once, for comparing. `text BIG | WORDS` full-screen lettering, 1-3 very short rows, for a punchline or number. `host` the character alone, `host A 12.5` with that footage behind.
-  - `eye=X,Y` the point people should look at, percent of the source picture (`eye=30,40>60,45` when it moves). Faces and movement are found by themselves; set it when the ring is wrong, always for screens, text and products. Framing, zoom centre and the place of overlays follow it, and the next shot is framed to start where this one left the eye.
-  - `fx=` how it arrives: `cut whip push zoom spin wipe flash dip glitch`. Left out = chosen for you: hard cuts inside a line, a moving change when a new line brings a new place. Set it only for a reason (`spin`/`glitch` at most once or twice a clip).
-  - `cam=` camera: footage `in out left right up tilt hold`, character `wide close side low`. Left out = it varies and re-frames long shots every 2-4 s by itself. Screens and text: `cam=in`.
-  - `solo` hides the small corner character: use it when the picture already shows the character or needs the whole screen.
-  - `cx=0..100` crop centre by hand, `pose=`.
-- `"calm":true` in the episode or channel: no automatic moving transitions, for serious topics.
-- `fx` overlays, each with an optional `@word`: `stamp TEXT`, `tag NAME | ROLE`, `score 24% critics | 81% viewers`, `zoom` (camera punches in on that word), `shake`, `sound ding|pop|hit|whoosh|riser|static|shutter|key|click|clap|drum`, or any of 800 recorded-quality effects by id (`sound door/creak`; find one with `clip.py sounds WORDS`, English). One or two a line, not on every line. Use `score` on a `host` line, so it never covers a face.
-- `"ambience":"city/distant"` in the episode: a quiet place under the whole clip (`rain/window`, `night/crickets`, `cafe/busy`, `room_tone/quiet`, ...). Every sound needs a cause on screen; 1 effect a line is plenty.
-- Own recording for a line: put it in `episodes/ID/voice/NN.wav` (line number), it replaces the computer voice.
-- A channel without pictures uses only `full` and `box`.
+- `who` a cast name. `say` is spoken and lettered on screen: `*word*` slams in large (one per line, the word that matters), `|` forces a break, the rest is small and timed by itself. `read` = other spelling for the voice only (foreign names); `gap` = seconds of silence before the line.
+- `see` = the picture. Left out: the character talks in a wide or medium view that varies by itself. `close` = face close-up, for hooks, reactions and jokes. `full KEY SECOND` = footage or a drawn scene on the whole screen, small talking character in the corner; add `solo` when the picture already shows the character. A list makes several shots; `@word` starts a shot on that word. `pose=NAME` picks a pose.
+- `show` = painted props that come in on the word: `NAME [KEY SECOND] | text | text @word`. Up to 3 stand together; `then` clears them for the next. Entry, motion and a fitting sound are automatic (`in=drop|fly|pop|rise` to choose). Text rows are short: 1-3 words.
+  - with text: `laptop` `phone` (typed) `paper` (written, 1-5 rows) `bubble` `box` `folder` `drawer` `block` (`block | 1 | 2 | 3` = three blocks)
+  - with footage: `laptop A 3`, `phone A 3`, `frame A 0`, `film A 2 A 9 A 15`, `photo A 3` (plain)
+  - others: `clock | 3:00` `scissors` `mic` `wave` (moves with the voice) `headphones` `robot` `robot-writing` `robot-puzzled` `pillow` `ok` `no`
+  - the user's own, see below. `R props` lists all.
+- `mood`: `night` `day` `dark` `warm` (sky colours and music). `music`: `auto` (an original score made for the length, free to use), `auto:warm|bright|tense`, a file in the studio folder, or null. `"calm":true` = only soft dissolves, for serious topics. `"ambience":"rain/window"` = a quiet place under the clip.
+- `fx`: only `sound ID @word` for an extra effect (`R sounds WORDS` finds one). Changes of scene, props, typing and big words already have their own sounds.
+- Own recording for a line: `episodes/ID/voice/NN.wav` (line number). It replaces the computer voice.
+- Cover: a large character on the clip's colours, first rows small, `*row*` big; `"poses":{"NAME":"pose"}`. `{"film":"A","at":80,"text":[...]}` uses a frame instead.
+- Without a character every line needs `see` footage or `show` props.
+
+## New props for a topic
+When a clip needs objects that are not in the list, draw ONE sheet for up to 9 of them, not one picture each. Brief for `image-generator`, filled in, with the character's picture as reference:
+> A prop sheet in exactly the art style of the reference (same outlines, shading, colours). [N] separate objects in a grid of 3 columns, reading order: 1 [object], 2 [object], ... One object per cell, centred, whole, wide empty space around each, no shadow on the ground, no text, no letters, no character. Background one solid flat #00FF00. Square picture, highest resolution.
+
+Then `R props SHEET.png name1 name2 ...` (same order, small Latin letters), open the sheet it names once, use them in `show`. They stay for every later clip.

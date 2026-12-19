@@ -42,9 +42,9 @@ def chartimes(text, W, x):
     if len(xs) > 2 and xs[-1] > n * .6: return np.interp(np.arange(n), xs, ys)
     h = SR // 100; e = np.array([np.sqrt((x[k:k + h] ** 2).mean()) for k in range(0, len(x) - h, h)]); c = np.cumsum(e > e.max() * .06).astype(float)
     return np.interp(np.arange(n) / n, c / max(1, c[-1]), np.arange(len(c)) / 100)
-def speak(d, ep, ch):
+def speak(d, ep, ch, lead=.15, gap=None):
     """-> lines with t0, t1, ct (absolute) and samples x. Unchanged lines come from the cache."""
-    c = os.path.join(d, "cache"); os.makedirs(c, exist_ok=True); t = .15; out = []; prev = None
+    c = os.path.join(d, "cache"); os.makedirs(c, exist_ok=True); t = lead; out = []; prev = None
     for n, l in enumerate(ep["lines"], 1):
         if not l.get("say"): stop(f"line {n} has no 'say'")
         who = l.get("who") or next(iter(ch["cast"])); 
@@ -60,7 +60,7 @@ def speak(d, ep, ch):
         if read != text: ct = np.interp(np.linspace(0, 1, len(text)), np.linspace(0, 1, len(ct)), ct)
         a = np.flatnonzero(np.abs(x) > np.abs(x).max() * .03); i0 = max(0, a[0] - SR // 50); x = x[i0:a[-1] + SR // 12]
         x = x * (.12 / (np.sqrt((x[np.abs(x) > .02 * np.abs(x).max()] ** 2).mean()) + 1e-9)); f = 240; x[:f] *= np.linspace(0, 1, f); x[-f:] *= np.linspace(1, 0, f)
-        if prev: t += float(l.get("gap", .3 if prev == who else .34))
+        if prev: t += float(l.get("gap", gap or (.3 if prev == who else .34)))
         dur = len(x) / SR; ct = np.clip(ct - i0 / SR, 0, dur)
         out.append(dict(who=who, text=text, t0=t, t1=t + dur, ct=[float(q) for q in ct + t], x=x)); t += dur; prev = who
     return out, t + .7
@@ -112,8 +112,10 @@ def mix(d, L, cues, dur, music=None, music_db=-22, ambience=None):
     def put(b, x, t): i = int(t * SR); x = x[max(0, -i):]; i = max(0, i); x = x[:max(0, N - i)]; b[i:i + len(x)] += x
     for l in L: put(vo, l["x"], l["t0"])
     for t, n, *g in sorted(cues, key=lambda c: c[0]):
-        k = bank[n] = bank.get(n, -1) + 1; r = real(n, k); g = g[0] if g else 1
-        if r: put(fx, r[0] * g, t + r[2] - r[1])
+        k = bank[n] = bank.get(n, -1) + 1; r = real(n, k); cut = g[1] if len(g) > 1 else 0; g = g[0] if g else 1
+        if r and cut:   # trimmed, starts where its first loud moment is
+            x = r[0]; a = int(np.argmax(np.abs(x) > .25 * np.abs(x).max())); x = x[max(0, a - 480):][:int(cut * SR)].copy(); m = min(len(x) // 2, SR // 6); x[-m:] *= np.linspace(1, 0, m); put(fx, x * g, t - .01)
+        elif r: put(fx, r[0] * g, t + r[2] - r[1])
         else: put(fx, sound(n) * g, t)
     if ambience:
         r = real(ambience) or stop("ambience needs the sound library: run  clip.py setup"); x = np.resize(r[0], N); t = np.arange(N) / SR; fx += x * .012 / (np.sqrt((x ** 2).mean()) + 1e-9) * np.clip(t / .6, 0, 1) * np.clip((dur - t) / 1, 0, 1)

@@ -218,7 +218,7 @@ def build(i):
     return d, ep, ch
 def credits(d, ep):
     """Names that free licences ask for, added to the caption."""
-    used = {k for k, _ in (x for e in ep["lines"] for r in ([e["see"]] if isinstance(e.get("see"), str) else e.get("see") or []) for x in parse(r, "")["src"])}; out = []
+    used = {m for e in ep["lines"] for r in ([e["show"]] if isinstance(e.get("show"), str) else e.get("show") or []) for m in re.findall(r"\b([A-Z]\w*) [\d.]+", r.split("|")[0])} | {k for k, _ in (x for e in ep["lines"] for r in ([e["see"]] if isinstance(e.get("see"), str) else e.get("see") or []) for x in (parse(r, "")["src"] if not r.startswith("close") else []))}; out = []
     for k in sorted(used):
         c = (load(f"{d}/film/{k}.json") if os.path.exists(f"{d}/film/{k}.json") else {}).get("credit")
         if c and c["lic"].startswith("CC BY"): out.append(f"{c['by']} ({c['lic']}) {c['page']}")
@@ -247,9 +247,28 @@ CSS = """#world,#room,#stage,.f,.cam,.blur{position:absolute;inset:0} #world{ove
 .score{display:flex;gap:30px} .score div{background:#14051f;border:6px solid %(ac)s;border-radius:26px;padding:12px 40px;text-align:center;font-size:40px} .score b{display:block;font-size:88px;line-height:1.25;color:%(ac)s}
 #white{position:absolute;inset:0;background:#fff;opacity:0;z-index:7} #bar{position:absolute;top:0;left:0;width:90px;height:1920px;background:%(ac)s;opacity:0;z-index:7}
 """
+def painted(d, ep, ch, c):
+    """Cover of the cine look: a large character (or footage), the same lettering as in the film."""
+    import cine
+    C = f"{d}/cover"; os.makedirs(C, exist_ok=True); a, b_, e = (lambda s: (s[0], s[2], s[5]))(cine.MOOD[ep.get("mood", ch.get("mood", "night"))][0]); rgb = lambda v: "rgb(%d,%d,%d)" % tuple(int(255 * x) for x in v); ac = ch.get("accent", "#ffd23f")
+    b = [f'<div style="position:absolute;inset:0;background:linear-gradient(0deg,{rgb(b_)},{rgb(a)} 85%)"></div>', f'<div style="position:absolute;left:-60px;top:560px;width:1200px;height:1200px;background:radial-gradient(closest-side,{ac}88,transparent)"></div>']; bd = ep.get("backdrop", ch.get("backdrop"))
+    if bd: shutil.copy(os.path.join(STUDIO, bd), f"{C}/bg{os.path.splitext(bd)[1]}"); b.append(f'<img src="bg{os.path.splitext(bd)[1]}" alt="" style="position:absolute;inset:0;width:1080px;height:1920px;object-fit:cover;filter:blur(7px) brightness(.72)">')
+    K = [(n, k) for n, k in ch["cast"].items() if k.get("poses")][:2]
+    for q, (n, k) in enumerate(K):
+        p = c.get("poses", {}).get(n) or next(iter(k["poses"])); f = f"{host.place(n)}/{p}"; F = load(f + ".face.json"); shutil.copy(f + ".big.png", f"{C}/{n}.png"); z = (720 if len(K) == 1 else 430) / F["head"]; cx = 540 if len(K) == 1 else 285 + 510 * q
+        b.append(f'<img src="{n}.png" alt="" style="position:absolute;width:{756 * z:.0f}px;left:{cx - (756 - F["neck"][0] if q else F["neck"][0]) * z:.0f}px;top:{1290 - F["neck"][1] * z:.0f}px;filter:drop-shadow(0 0 34px #0009){";transform:scaleX(-1)" if q else ""}">')
+    b.append('<div style="position:absolute;inset:0;background:linear-gradient(#0a0722cc,transparent 34%,transparent 62%,#0a0722dd 88%)"></div>'); T = c["text"][:3]
+    row = lambda t: f'<div><span data-fit="940" style="display:inline-block;white-space:nowrap;padding:0 24px;font-family:{"Big" if "*" in t else "Small"};font-size:{210 if "*" in t else 120}px;color:{ac if "*" in t else "#fff"};-webkit-text-stroke:26px #141a44;paint-order:stroke fill;filter:drop-shadow(0 8px 14px #0008)">{esc(t.replace("*", ""))}</span></div>'
+    b.append('<div style="position:absolute;top:130px;width:1080px;text-align:center;line-height:1.32">' + "".join(map(row, T)) + "</div>")
+    for f in ("Mitr-Bold", "Mali-Bold"): shutil.copy(f"{ROOT}/fonts/{f}.ttf", C)
+    host.page(C, 1080, 1920, "\n".join(b), 1, css='@font-face{font-family:"Big";src:url("Mitr-Bold.ttf")}@font-face{font-family:"Small";src:url("Mali-Bold.ttf")}'); host.shot(C, 0, f"{d}/out/cover.png")
 def cover(d, ep, ch):
     c = ep.get("cover")
     if not c: return print("no cover in episode.json")
+    if not c.get("film") and not any(k.get("poses") for k in ch["cast"].values()):   # nobody to show: the first footage of the clip
+        m = re.search(r"\b([A-Z]\w*) ([\d.]+)", " ; ".join(x.split("|")[0] for e in ep["lines"] for f in ("see", "show") for x in ([e[f]] if isinstance(e.get(f), str) else e.get(f) or [])))
+        if m: c = {**c, "film": m[1], "at": float(m[2]) + .5}
+    if not c.get("film"): return painted(d, ep, ch, c)
     I = load(f"{d}/film/{c['film']}.json"); x, y, w, h = I["area"]; im = film.grab(f"{d}/film/{c['film']}.mp4", c["at"]).crop((x, y, x + w, y + h)); cw = min(w, h * 9 / 16 * 1.25); X = min(w - cw, max(0, w * c.get("cx", film.look(np.asarray(im), np.asarray(im))[0]) / 100 - cw / 2))
     im = im.crop((int(X), 0, int(X + cw), h)).resize((1080, round(h * 1080 / cw))); m = np.asarray(im.convert("L")).mean(); g = max(.6, min(1, np.log(95 / 255) / np.log(max(m, 5) / 255))); C = f"{d}/cover"; os.makedirs(C, exist_ok=True); im.point(lambda v: int(255 * (v / 255) ** g)).save(f"{C}/bg.jpg", quality=92)
     b = ['<img src="bg.jpg" alt="" style="position:absolute;top:0;left:0;width:1080px">', f'<div style="position:absolute;inset:0;background:linear-gradient(transparent 45%,#0d0617 78%)"></div>']

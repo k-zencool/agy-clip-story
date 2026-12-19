@@ -4,6 +4,9 @@
   say NAME "text"                    hear one cast member (writes an mp3)
   host NAME POSE PICTURE             cut a character out of its flat background
   mouth NAME POSE X Y WIDTH [--patch] place the moving mouth (percent of the picture)
+  face NAME POSE HX HY HS  X1 Y1 X2 Y2 EW   head centre and size, both eyes, eye width (percent)
+  lips NAME POSE SHEET               fit the drawn sheet of six mouths
+  props                              list the props; props SHEET name name ... adds your own
   channel                            check channel.json
   new ID                             start an episode
   add ID KEY URL_FILE_OR_NUMBER      add a video (makes its scene sheet) or a picture
@@ -32,10 +35,10 @@ def check():
         if k.get("voice", {}).get("engine") not in ("edge", "elevenlabs") or not k["voice"].get("id"): stop(f"{n}: voice needs engine (edge or elevenlabs) and id")
         if isinstance(k.get("poses"), list): stop(f"{n}: poses is an object, name -> when to use it")
         for p in k.get("poses") or {}:
-            for e in (".png", ".json"):
-                if not os.path.exists(os.path.join(STUDIO, "cast", n, p + e)): stop(f"{n}/{p}: {'picture' if e == '.png' else 'mouth position'} missing; run clip.py {'host' if e == '.png' else 'mouth'}")
+            for e, what, cmd in ((".png", "picture", "host"), (".lips.png", "drawn mouths", "face, then lips") if look(c) == "cine" else (".json", "mouth position", "mouth")):
+                if not os.path.exists(os.path.join(STUDIO, "cast", n, p + e)): stop(f"{n}/{p}: {what} missing; run clip.py {cmd}")
     for k in ("backdrop", "music"):
-        if c.get(k) and not os.path.exists(os.path.join(STUDIO, c[k])): stop(f"{k} not found: {c[k]}")
+        if c.get(k) and not str(c[k]).startswith("auto") and not os.path.exists(os.path.join(STUDIO, c[k])): stop(f"{k} not found: {c[k]}")
     print("channel OK:", c.get("name"), "|", ", ".join(c["cast"]))
 def frames(d, T, out, cols, w, eyes=None):
     from PIL import Image
@@ -45,16 +48,22 @@ def frames(d, T, out, cols, w, eyes=None):
     F = []
     for q, (p, t) in enumerate(zip(g, T)):
         im = Image.open(p).convert("RGB")
-        if eyes: x, y = eyes[q]; dr = ImageDraw.Draw(im); dr.ellipse((x - 46, y - 46, x + 46, y + 46), outline="#00ff66", width=14)
+        if eyes and eyes[q]: x, y = eyes[q]; dr = ImageDraw.Draw(im); dr.ellipse((x - 46, y - 46, x + 46, y + 46), outline="#00ff66", width=14)
         F.append((im, f"{t:.1f}"))
     sheet(F, out, cols, w); shutil.rmtree(o)
+def look(c, ep=None):
+    """cine = painted film with drawn mouths and props; fast = quick cuts of footage. Channels made before cine existed stay fast."""
+    v = (ep or {}).get("look") or c.get("look") or ("cine" if any(os.path.exists(os.path.join(STUDIO, "cast", n, p + ".lips.png")) for n, k in c["cast"].items() for p in k.get("poses") or {}) else "fast")
+    return v if v in ("cine", "fast") else stop("look is cine or fast")
+def builder(i):
+    import build, cine
+    return (cine if look(channel(), episode(i)[1]) == "cine" else build).build(i)
 def make(i):
-    import build
-    d, *_ = build.build(i); S = [x for x in load(f"{d}/cache/timing.json")["shots"]]; Q = sorted((a + min(.7, (b - a) * .6), e) for a, b, e in S); k = -(-len(Q) // 40); Q = Q[::k]; T = [q[0] for q in Q]
-    frames(d, T, f"{d}/check.jpg", 10, 170, [q[1] for q in Q]); print(f"Look at {d}/check.jpg (green ring = where the viewer looks)" + (f" (every {k}th shot)" if k > 1 else ""))
+    d, *_ = builder(i); S = [x for x in load(f"{d}/cache/timing.json")["shots"]]; Q = sorted((a + min(.7, (b - a) * .6), e) for a, b, e in S); k = -(-len(Q) // 40); Q = Q[::k]; T = [q[0] for q in Q]
+    frames(d, T, f"{d}/check.jpg", 10, 170, [q[1] for q in Q]); print(f"Look at {d}/check.jpg" + (" (green ring = where the viewer looks)" if Q[0][1] else "") + (f" (every {k}th shot)" if k > 1 else ""))
 def render(i):
     import build, re
-    d, ep, ch = build.build(i); os.makedirs(f"{d}/out", exist_ok=True); out = f"{d}/out/{i}.mp4"; r = hf("lint", ".", cwd=f"{d}/build"); hf("render", ".", "-q", "standard", "-f", 24, "-o", out, "--quiet", cwd=f"{d}/build"); build.cover(d, ep, ch)
+    d, ep, ch = builder(i); os.makedirs(f"{d}/out", exist_ok=True); out = f"{d}/out/{i}.mp4"; r = hf("lint", ".", cwd=f"{d}/build"); hf("render", ".", "-q", "standard", "-f", 30 if look(ch, ep) == "cine" else 24, "-o", out, "--quiet", cwd=f"{d}/build"); build.cover(d, ep, ch)
     open(f"{d}/out/caption.txt", "w", encoding="utf-8").write(ep.get("caption", "") + build.credits(d, ep)); w, h, s = probe(out)
     e = run(["ffmpeg", "-hide_banner", "-nostats", "-i", out, "-vf", "blackdetect=d=0.4:pix_th=0.08,freezedetect=n=-60dB:d=1.2", "-af", "ebur128=peak=true", "-f", "null", "-"]).stderr
     bad = [f"black {a}s" for a in re.findall(r"black_start:([\d.]+)", e)] + [f"frozen {a}s" for a in re.findall(r"freeze_start: ([\d.]+)", e)]
@@ -78,6 +87,12 @@ def main(a):
         v = channel()["cast"][a[0]]["voice"]; p = os.path.join(STUDIO, f"say-{a[0]}.mp3"); (voice.eleven if v["engine"] == "elevenlabs" else voice.edge)(a[1], v, p); print(p)
     elif c == "host": import host; host.cut(*a[:3])
     elif c == "mouth": import host; host.set_mouth(a[0], a[1], *map(float, a[2:5]), "--patch" in a)
+    elif c == "face": import host; host.face(a[0], a[1], *map(float, a[2:10]))
+    elif c == "lips": import host; host.lips(*a[:3])
+    elif c == "props":
+        import cine, host
+        if a: host.props(a[0], a[1:])
+        else: [print(f"{n:15} {s['about']}") for n, s in cine.props().items()]
     elif c == "channel": check()
     elif c == "new":
         check(); d = epdir(a[0])

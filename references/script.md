@@ -2,7 +2,7 @@
 Length 60-120 s: about 16-32 lines, each one breath (max about 45 Thai letters or 12 English words).
 
 1. **Line 1 = the hook, under 3 seconds**: the strangest, most useful or most costly true thing in the topic, said as if it happens to the viewer. No greeting, no channel name, no "today I'll tell you about". Strongest picture with it.
-2. **Lines 2-5**: what this is about and why it matters to the viewer. At most 3 names; `tag` a name the first time.
+2. **Lines 2-5**: what this is about and why it matters to the viewer. At most 3 names; put a name on a `paper` or `bubble` the first time.
 3. **Middle**: something new every 4-6 lines. End each stretch on a question or a turn, so leaving feels costly.
 4. **End**: pay off the hook, then one question viewers will want to answer. The last line should lead back into line 1.
 
@@ -15,7 +15,7 @@ Length 60-120 s: about 16-32 lines, each one breath (max about 45 Thai letters o
 | How-to | the result first, then 3-5 steps, the mistake most people make | one step per picture; safety before speed |
 | News | what changed, who is affected, what to do now | give the date; separate fact from comment |
 | Review | the problem it solves, the test, one thing good, one thing bad, who should skip it | only claims the user tested or can prove; say if it is paid |
-| Top list | from good to best, one reason each | same length for each item, number in a `stamp` |
+| Top list | from good to best, one reason each | same length for each item, number on a `block` |
 
 Health, money and law: general information only, from official sources, and say so.
 
@@ -23,13 +23,12 @@ Sound like the channel's `tone`, out loud, to a friend. Short common words, real
 Facts only from `sources` or the user. Numbers need where and when. Unsure -> leave it out. Your own words: no copied text, no quotes beyond a few words.
 
 ## Directing
-- **Show the word.** Each picture shows what is being said at that moment. Plan it with the line, not after.
-- **Rhythm**: people must have time to see and read. A new picture every 2-4 s, text on screen at least 2 s, usually one shot per line and never more than 3. Go quicker only for a short list or a joke, slower for anything to learn. Cut on the word that matters (`@word`), not at the line start every time.
-- **Eye trace**: decide for every shot the one thing to look at. Next shot: its point of interest in about the same spot, or a `whip`/`push` that carries the eye there. One thing to look at at a time: no stamp while a small detail matters.
-- **Change size**: wide -> close -> detail. Never two shots of the same size and subject in a row.
-- **Flow**: join shots that share a movement direction, shape, colour or action (hand reaches -> door opens).
-- **Mix layouts**: at least 4 kinds in a clip; `host` in the same room at most a third of the shots, never 2 lines in a row; a `text` once or twice; `zoom @word` on 2-4 key words; `stamp` at most 5.
-- Use a video moment once. `*yellow*` one key word in a line.
+- **Show the word.** Plan the picture with the line: the prop or scene that comes in on the word that names it (`@word`). A prop nobody talks about is noise.
+- **Rhythm**: something new every 2-4 s, text on screen at least 2 s. One idea per picture. Slower for anything to learn.
+- **Vary**: `close` for the hook, the turn and the joke (3-5 in a clip); props on most other lines; `full` 2-5 times to change the place; never the same prop on two lines in a row unless it changes.
+- **Build, then pay off**: let props gather on their words (one, two, three), then `then` sweeps them away for the result.
+- **Big words**: one `*word*` in a line at most, none in about a third of them, so the big ones still hit.
+- **Silence**: `gap` of 0.6-1 s before the line that matters most, once or twice.
 
 ## Final test of the words (before any pictures)
 1. **One person, one problem.** Somebody wants something and it goes wrong; not a list of features or facts. Bad: "It has zoom, captions and sound effects." Good: "I edited until three in the morning. I got eight seconds."
